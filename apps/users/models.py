@@ -9,8 +9,8 @@ class User(AbstractBaseUser, PermissionsMixin):
     is_admin    =   models.BooleanField(default=False)
     first_name  =   models.CharField(max_length=100)
     last_name   =   models.CharField(max_length=100)
-    gender      =   models.CharField(max_length=10)
-    date_of_birth = models.DateField(null=True,blank=True)
+    gender      =   models.CharField(max_length=10, null=True, blank=True)
+    # date_of_birth = models.DateField(null=True,blank=True)
     is_active   =   models.BooleanField(default=True)
     objects = UserManager()
     USERNAME_FIELD = "email"

@@ -36,14 +36,9 @@ User = get_user_model()
 # -----------------------------
 # PAYMENT CONSTANTS
 # -----------------------------
-# Mga method na pwede sa overall payment_method (kasama ang SPLIT)
-ALLOWED_METHODS = ["CASH", "GCASH", "MAYA", "CARD", "SPLIT"]
-
-# Mga method na pwede sa bawat payment line (walang SPLIT)
-LINE_METHODS = ["CASH", "GCASH", "MAYA", "CARD"]
-
-# Mga method na kailangan ng proof
-PROOF_REQUIRED_METHODS = ["GCASH", "MAYA"]
+ALLOWED_METHODS = ["CASH", "GCASH", "MAYA", "CARD", "BANK", "SPLIT"]
+LINE_METHODS = ["CASH", "GCASH", "MAYA", "CARD", "BANK"]
+PROOF_REQUIRED_METHODS = ["GCASH", "MAYA", "BANK"]
 
 ALLOWED_PROOF_TYPES = ["image/jpeg", "image/png", "image/webp"]
 MAX_PROOF_SIZE = 5 * 1024 * 1024  # 5MB

@@ -13,7 +13,7 @@ class UserSerializer(serializers.ModelSerializer):
             "email",
             "password",
             "gender",
-            "date_of_birth",
+            # "date_of_birth",
             "is_active",
             "is_admin"
         ]
@@ -28,7 +28,7 @@ class UserSerializer(serializers.ModelSerializer):
         password = validate_data.pop("password", None)
         
         if not password:
-            password = "testPassword"
+            password = "ljgym@123"
         
         user = User(**validate_data)
         

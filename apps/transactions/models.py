@@ -16,6 +16,8 @@ class Transaction(models.Model):
         ("GCASH", "GCash"),
         ("MAYA", "Maya"),
         ("CARD", "Card"),
+        ("BANK", "Bank Transfer"),
+        ("SPLIT", "Split"),
     ]
 
     STATUS_CHOICES = [
@@ -101,18 +103,18 @@ class Transaction(models.Model):
         choices=STATUS_CHOICES,
         default="COMPLETED"
     )
-    
+
     payment_proof = models.ImageField(
         upload_to="payment_proofs/",
         null=True,
         blank=True
     )
-    
+
     void_reason = models.TextField(
         blank=True,
         null=True
     )
-    
+
     voided_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -133,7 +135,7 @@ class Transaction(models.Model):
         blank=True,
         related_name="authorized_voids"
     )
-    
+
     created_membership_id = models.PositiveIntegerField(
         null=True,
         blank=True
@@ -203,14 +205,12 @@ class TransactionItem(models.Model):
 
     def __str__(self):
         return self.item_name
-    
-    
 
 
 class TransactionPayment(models.Model):
     """
     Isang payment line ng transaction.
-    Single payment = 1 row, Split payment = 2-3 rows.
+    Single payment = 1 row, Split payment = 2-4 rows.
     """
 
     METHOD_CHOICES = [
@@ -218,6 +218,7 @@ class TransactionPayment(models.Model):
         ("GCASH", "GCash"),
         ("MAYA", "Maya"),
         ("CARD", "Card"),
+        ("BANK", "Bank Transfer"),
     ]
 
     transaction = models.ForeignKey(
@@ -231,7 +232,7 @@ class TransactionPayment(models.Model):
     # Halagang natanggap sa method na ito (para sa cash, kasama pa ang isosoli)
     amount = models.DecimalField(max_digits=12, decimal_places=2)
 
-    # Proof para sa GCash / Maya
+    # Proof para sa GCash / Maya / Bank Transfer
     proof = models.FileField(
         upload_to="payment_proofs/%Y/%m/",
         null=True,
@@ -248,12 +249,7 @@ class TransactionPayment(models.Model):
 
 
 # ---------------------------------------------------------------
-# IMPORTANTE sa Transaction model:
-# - Kung may choices ang Transaction.payment_method, idagdag ang
-#   ("SPLIT", "Split") at ("CARD", "Card") kung wala pa.
-# - Siguraduhing max_length >= 5 (para magkasya ang "SPLIT" / "GCASH").
-#
-# Pagkatapos:
+# Pagkatapos i-save ang file na ito:
 #   python manage.py makemigrations
 #   python manage.py migrate
 # ---------------------------------------------------------------
