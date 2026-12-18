@@ -1,0 +1,57 @@
+
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: ljgym_mysql
+    # restart: unless-stopped
+
+    environment:
+      MYSQL_ROOT_PASSWORD: "1234"
+      MYSQL_DATABASE: ljgym_app
+      MYSQL_USER: fengshui
+      MYSQL_PASSWORD: "1234"
+
+    ports:
+      - "3307:3306"
+
+    volumes:
+      - mysql_data:/var/lib/mysql
+
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p1234"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  django:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    container_name: ljgym_django
+    # restart: unless-stopped
+
+    command: python manage.py runserver 0.0.0.0:8000
+
+    env_file:
+      - .env
+
+    volumes:
+      - .:/app
+
+    ports:
+      - "8000:8000"
+      - "2121:2121"
+      - "60000-60009:60000-60009"
+
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  mysql_data:
+
+

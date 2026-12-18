@@ -1,0 +1,11 @@
+Django
+djangorestframework
+django-filter
+djangorestframework-simplejwt
+psycopg[binary]
+python-dotenv
+django-cors-headers
+requests
+mysqlclient
+pyftpdlib
+Pillow
