@@ -24,6 +24,7 @@ from django.utils import timezone
 from .services import get_revenue_data
 from utils.services import sync_expired_plans
 from .serializers import ChangePasswordSerializer
+from apps.transactions.serializers import TransactionHistorySerializer
 
 class UserViewSet(ModelViewSet):
     queryset = User.objects.all()
@@ -56,7 +57,6 @@ class GetDashboardData(APIView):
         
         currentDate = timezone.localdate()
 
-        # ?days=10 (default 10, min 1, max 90)
         try:
             days = int(request.query_params.get("days", 10))
         except (TypeError, ValueError):
@@ -66,12 +66,37 @@ class GetDashboardData(APIView):
         member = Members.objects.filter(
             is_deleted=False
         ).count()
-        active_member = MemberMembership.objects.filter(status="ACTIVE").values().count()
+
+        # Bilang ng MEMBERS (hindi memberships) na may ACTIVE na membership,
+        # para tugma sa list sa "Active Members" modal.
+        active_member = (
+            MemberMembership.objects
+            .filter(status="ACTIVE", member__is_deleted=False)
+            .values("member")
+            .distinct()
+            .count()
+        )
+
         todays_revenue = Transaction.objects.filter(
             status="COMPLETED",
             created_at__date=currentDate).aggregate(
                 total_revenue=Sum("total")
             )["total_revenue"] or 0
+
+        # ===== NEW MEMBERS (this month vs last month) =====
+        first_of_month = currentDate.replace(day=1)
+        last_month_start = (first_of_month - timedelta(days=1)).replace(day=1)
+
+        new_members = Members.objects.filter(
+            is_deleted=False,
+            created_at__date__gte=first_of_month,
+        ).count()
+
+        new_members_last_month = Members.objects.filter(
+            is_deleted=False,
+            created_at__date__gte=last_month_start,
+            created_at__date__lt=first_of_month,
+        ).count()
 
         expiring_soon = getExpiringSoon(request, days)
 
@@ -79,9 +104,12 @@ class GetDashboardData(APIView):
             "member":member,
             "active_member":active_member,
             "todays_revenue":todays_revenue,
+            "new_members": new_members,
+            "new_members_last_month": new_members_last_month,
             "expiring_soon": expiring_soon,
             "expiring_soon_count": len(expiring_soon),
-            "get_revenue_data":get_revenue_data()
+            "get_revenue_data":get_revenue_data(),
+            "transaction":get_transaction()
         }
         
         return Response(res)
@@ -147,6 +175,58 @@ def getExpiringSoon(request=None, days=10):
         })
 
     return result
+
+
+def getActiveMembers(request=None):
+    """Mga member na may ACTIVE na membership (isang row kada member)."""
+    today = timezone.localdate()
+
+    qs = (
+        MemberMembership.objects
+        .filter(status="ACTIVE", member__is_deleted=False)
+        .select_related("member", "membership")
+        .order_by("member_id", "-end_date")  # una ang pinakamatagal mag-expire kada member
+    )
+
+    result = []
+    seen = set()
+    for mm in qs:
+        if mm.member_id in seen:
+            continue
+        seen.add(mm.member_id)
+
+        m = mm.member
+        info = m.personal_info or {}
+
+        picture = None
+        if m.profile_picture:
+            picture = m.profile_picture.url
+            if request is not None:
+                picture = request.build_absolute_uri(picture)
+
+        result.append({
+            "member_id": m.id,
+            "member_membership_id": mm.id,
+            "first_name": info.get("first_name", ""),
+            "last_name": info.get("last_name", ""),
+            "email": info.get("email", ""),
+            "contact_number": info.get("contact_number", ""),
+            "profile_picture": picture,
+            "membership": mm.membership.name,
+            "start_date": mm.start_date,
+            "end_date": mm.end_date,
+            "days_left": (mm.end_date - today).days,
+        })
+
+    result.sort(key=lambda r: r["end_date"])
+    return result
+
+
+class GetActiveMembers(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        return Response(getActiveMembers(request))
 
     
 class DeleteFace(APIView):
@@ -225,3 +305,13 @@ class ChangePasswordView(APIView):
             serializer.errors,
             status=status.HTTP_400_BAD_REQUEST
         )
+        
+        
+def get_transaction():
+    transactions = (
+        Transaction.objects
+        .select_related("member")
+        .prefetch_related("items", "payments")
+        .order_by("-created_at")[:50]
+    )
+    return TransactionHistorySerializer(transactions, many=True).data
