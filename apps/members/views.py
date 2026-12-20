@@ -25,7 +25,6 @@ class MemberViewSet(ModelViewSet):
 
     def get_queryset(self):
         return Members.objects.filter(
-            user=self.request.user,
             is_deleted=False
         )
 

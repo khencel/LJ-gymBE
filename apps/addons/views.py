@@ -21,9 +21,7 @@ class AddonViewSet(ModelViewSet):
     ]
 
     def get_queryset(self):
-        queryset = AddOns.objects.filter(
-            user=self.request.user
-        )
+        queryset = AddOns.objects.all()
 
         active = self.request.query_params.get("active")
 

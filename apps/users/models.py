@@ -43,3 +43,30 @@ class FaceEvent(models.Model):
  
     def __str__(self):
         return f"{self.filename} [{self.status}]"
+    
+
+# apps/users/models.py
+
+class StaffAttendance(models.Model):
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="staff_attendance"
+    )
+    date = models.DateField()
+    time_in = models.DateTimeField(null=True, blank=True)
+    time_out = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-date", "-time_in"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "date"],
+                name="unique_staff_attendance_per_day"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.user} - {self.date}"

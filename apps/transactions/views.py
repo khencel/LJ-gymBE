@@ -1,10 +1,11 @@
 from decimal import Decimal, InvalidOperation
 from uuid import uuid4
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 import json
 
 from django.db import transaction
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -20,7 +21,7 @@ from apps.promotions.models import Promotion
 from .models import Transaction, TransactionItem, TransactionPayment
 
 from django.db import transaction as db_transaction
-from django.db.models import Q
+from django.db.models import Count, Q, Sum
 from django.contrib.auth.hashers import check_password
 from django.contrib.auth import get_user_model
 
@@ -922,24 +923,108 @@ class VoidTransactionAPIView(APIView):
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
+# ======================================================================
+# TRANSACTION HISTORY (para sa Reports page)
+# ======================================================================
+
 class TransactionHistoryListView(generics.ListAPIView):
+    """
+    GET /transactions/history
+
+    Admin:
+      - All transactions
+
+    Non-admin:
+      - Own transactions only
+
+    Query params:
+      - search
+      - status
+      - date_from
+      - date_to
+      - page
+      - page_size
+    """
+
     permission_classes = [IsAuthenticated]
     serializer_class = TransactionHistorySerializer
     filter_backends = [SearchFilter]
+
     search_fields = [
         "transaction_no",
-        # idagdag ang member name fields mo, hal.:
-        # "member__personal_info__first_name",
-        # "member__personal_info__last_name",
     ]
 
     def get_queryset(self):
+        user = self.request.user
+
+        # ADMIN: lahat ng transactions
+        # NON-ADMIN: sariling transactions lang
+        if user.is_admin:
+            qs = Transaction.objects.all()
+        else:
+            qs = Transaction.objects.filter(user=user)
+
         qs = (
-            Transaction.objects
-            .filter(user=self.request.user)
-            .select_related("member", "voucher")
+            qs.select_related("member", "voucher")
             .prefetch_related("items", "payments")
+            .order_by("-created_at")
         )
-        if self.request.query_params.get("status", "").upper() == "COMPLETED":
-            qs = qs.filter(status="COMPLETED")
+
+        params = self.request.query_params
+
+        # STATUS FILTER
+        transaction_status = params.get("status", "").upper()
+
+        if transaction_status:
+            qs = qs.filter(status=transaction_status)
+
+        # DATE FILTER
+        date_from = parse_date(params.get("date_from", "") or "")
+        date_to = parse_date(params.get("date_to", "") or "")
+
+        tz = timezone.get_current_timezone()
+
+        if date_from:
+            start = timezone.make_aware(
+                datetime.combine(date_from, time.min),
+                tz
+            )
+
+            qs = qs.filter(created_at__gte=start)
+
+        if date_to:
+            end = timezone.make_aware(
+                datetime.combine(
+                    date_to + timedelta(days=1),
+                    time.min
+                ),
+                tz
+            )
+
+            qs = qs.filter(created_at__lt=end)
+
         return qs
+
+
+class TransactionSummaryView(TransactionHistoryListView):
+
+    pagination_class = None
+
+    def list(self, request, *args, **kwargs):
+        agg = self.filter_queryset(
+            self.get_queryset()
+        ).aggregate(
+            total_sales=Sum(
+                "total",
+                filter=Q(status="COMPLETED")
+            ),
+            voided_count=Count(
+                "id",
+                filter=Q(status="VOIDED")
+            ),
+        )
+
+        return Response({
+            "total_sales": str(agg["total_sales"] or 0),
+            "voided_count": agg["voided_count"] or 0,
+        })

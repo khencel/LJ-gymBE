@@ -3,7 +3,6 @@ from datetime import timedelta
 
 from django.conf import settings
 from rest_framework.viewsets import ModelViewSet
-from .models import User
 from .serializers import UserSerializer
 from rest_framework.response import Response
 from rest_framework import status
@@ -23,9 +22,20 @@ from django.utils import timezone
 
 from .services import get_revenue_data
 from utils.services import sync_expired_plans
-from .serializers import ChangePasswordSerializer
+from .serializers import ChangePasswordSerializer, User, StaffAttendance, StaffAttendanceSerializer
 from apps.transactions.serializers import TransactionHistorySerializer
+from .attendance import record_time_in, record_time_out
+from django.utils.dateparse import parse_date
+from rest_framework.pagination import PageNumberPagination
 
+
+
+class StaffAttendancePagination(PageNumberPagination):
+    page_size = 10
+    page_size_query_param = "page_size"
+    max_page_size = 100
+    
+    
 class UserViewSet(ModelViewSet):
     queryset = User.objects.all()
     serializer_class = UserSerializer
@@ -315,3 +325,63 @@ def get_transaction():
         .order_by("-created_at")[:50]
     )
     return TransactionHistorySerializer(transactions, many=True).data
+
+
+class StaffAttendanceView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        user = request.user
+
+        queryset = StaffAttendance.objects.select_related("user").all()
+
+        # Admin: lahat ng staff attendance
+        # Non-admin: sariling attendance lang
+        if not user.is_admin:
+            queryset = queryset.filter(user=user)
+
+        search = request.query_params.get("search")
+        date_from = request.query_params.get("date_from")
+        date_to = request.query_params.get("date_to")
+
+        if search:
+            from django.db.models import Q
+
+            queryset = queryset.filter(
+                Q(user__first_name__icontains=search) |
+                Q(user__last_name__icontains=search) |
+                Q(user__email__icontains=search)
+            )
+
+        if date_from:
+            queryset = queryset.filter(date__gte=date_from)
+
+        if date_to:
+            queryset = queryset.filter(date__lte=date_to)
+
+        # Latest attendance first
+        queryset = queryset.order_by("-date", "-time_in")
+
+        paginator = StaffAttendancePagination()
+
+        page = paginator.paginate_queryset(
+            queryset,
+            request,
+            view=self
+        )
+
+        serializer = StaffAttendanceSerializer(page, many=True)
+
+        return paginator.get_paginated_response(serializer.data)
+
+
+class LogoutView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        record_time_out(request.user)
+
+        return Response(
+            {"message": "Logged out successfully."},
+            status=status.HTTP_200_OK
+        )
