@@ -218,8 +218,8 @@ class CompleteSaleView(APIView):
             try:
                 member = Members.objects.select_for_update().get(
                     id=member_id,
-                    user=current_user,
-                    is_active=True
+                    is_active=True,
+                    is_deleted=False
                 )
             except (Members.DoesNotExist, TypeError, ValueError):
                 return Response({
@@ -247,7 +247,7 @@ class CompleteSaleView(APIView):
                 membership = Membership.objects.get(
                     id=membership_id,
                     is_active=True,
-                    user=current_user
+                    is_deleted=False
                 )
 
             except (Membership.DoesNotExist, TypeError, ValueError):
@@ -345,8 +345,7 @@ class CompleteSaleView(APIView):
             try:
                 addon = AddOns.objects.get(
                     id=addon_id,
-                    is_active=True,
-                    user=current_user
+                    is_active=True
                 )
 
             except AddOns.DoesNotExist:
@@ -398,10 +397,10 @@ class CompleteSaleView(APIView):
                     "message": "Voucher not found."
                 }, status=status.HTTP_404_NOT_FOUND)
 
-            if voucher.user_id not in (None, current_user.id):
-                return Response({
-                    "message": "Voucher does not belong to this business."
-                }, status=status.HTTP_400_BAD_REQUEST)
+            # if voucher.user_id not in (None, current_user.id):
+            #     return Response({
+            #         "message": "Voucher does not belong to this business."
+            #     }, status=status.HTTP_400_BAD_REQUEST)
 
             if voucher.is_used:
                 return Response({
@@ -675,29 +674,29 @@ class CompleteSaleView(APIView):
         # -----------------------------
         face_result = None
 
-        if member_membership and member:
+        # if member_membership and member:
 
-            face_result = enroll_member_face(member)
+        #     face_result = enroll_member_face(member)
 
-            # Stop sale kapag failed ang face enrollment
-            if not face_result.get("success") or not face_result.get("person_id"):
+        #     # Stop sale kapag failed ang face enrollment
+        #     if not face_result.get("success") or not face_result.get("person_id"):
 
-                error_message = face_result.get(
-                    "error",
-                    "Face enrollment failed."
-                )
+        #         error_message = face_result.get(
+        #             "error",
+        #             "Face enrollment failed."
+        #         )
 
-                print(
-                    "FACE ENROLLMENT FAILED:",
-                    error_message,
-                    flush=True
-                )
+        #         print(
+        #             "FACE ENROLLMENT FAILED:",
+        #             error_message,
+        #             flush=True
+        #         )
 
-                raise FaceEnrollmentError({
-                    "success": False,
-                    "message": "Sale cancelled. Face enrollment failed.",
-                    "face_error": error_message
-                })
+        #         raise FaceEnrollmentError({
+        #             "success": False,
+        #             "message": "Sale cancelled. Face enrollment failed.",
+        #             "face_error": error_message
+        #         })
 
         # -----------------------------
         # RESPONSE

@@ -87,11 +87,18 @@ class GetDashboardData(APIView):
             .count()
         )
 
-        todays_revenue = Transaction.objects.filter(
+        revenue_queryset = Transaction.objects.filter(
             status="COMPLETED",
-            created_at__date=currentDate).aggregate(
-                total_revenue=Sum("total")
-            )["total_revenue"] or 0
+            created_at__date=currentDate
+        )
+
+        # Staff: sariling revenue lang
+        if not request.user.is_admin:
+            revenue_queryset = revenue_queryset.filter(user=request.user)
+
+        todays_revenue = revenue_queryset.aggregate(
+            total_revenue=Sum("total")
+        )["total_revenue"] or 0
 
         # ===== NEW MEMBERS (this month vs last month) =====
         first_of_month = currentDate.replace(day=1)
@@ -119,7 +126,7 @@ class GetDashboardData(APIView):
             "expiring_soon": expiring_soon,
             "expiring_soon_count": len(expiring_soon),
             "get_revenue_data":get_revenue_data(),
-            "transaction":get_transaction()
+            "transaction":get_transaction(request.user)
         }
         
         return Response(res)
@@ -317,13 +324,20 @@ class ChangePasswordView(APIView):
         )
         
         
-def get_transaction():
+def get_transaction(user):
     transactions = (
         Transaction.objects
         .select_related("member")
         .prefetch_related("items", "payments")
-        .order_by("-created_at")[:50]
+        .order_by("-created_at")
     )
+
+    
+    if not user.is_admin:
+        transactions = transactions.filter(user=user)
+
+    transactions = transactions[:50]
+
     return TransactionHistorySerializer(transactions, many=True).data
 
 
