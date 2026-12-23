@@ -674,29 +674,29 @@ class CompleteSaleView(APIView):
         # -----------------------------
         face_result = None
 
-        # if member_membership and member:
+        if member_membership and member:
 
-        #     face_result = enroll_member_face(member)
+            face_result = enroll_member_face(member)
 
-        #     # Stop sale kapag failed ang face enrollment
-        #     if not face_result.get("success") or not face_result.get("person_id"):
+            # Stop sale kapag failed ang face enrollment
+            if not face_result.get("success") or not face_result.get("person_id"):
 
-        #         error_message = face_result.get(
-        #             "error",
-        #             "Face enrollment failed."
-        #         )
+                error_message = face_result.get(
+                    "error",
+                    "Face enrollment failed."
+                )
 
-        #         print(
-        #             "FACE ENROLLMENT FAILED:",
-        #             error_message,
-        #             flush=True
-        #         )
+                print(
+                    "FACE ENROLLMENT FAILED:",
+                    error_message,
+                    flush=True
+                )
 
-        #         raise FaceEnrollmentError({
-        #             "success": False,
-        #             "message": "Sale cancelled. Face enrollment failed.",
-        #             "face_error": error_message
-        #         })
+                raise FaceEnrollmentError({
+                    "success": False,
+                    "message": "Sale cancelled. Face enrollment failed.",
+                    "face_error": error_message
+                })
 
         # -----------------------------
         # RESPONSE
