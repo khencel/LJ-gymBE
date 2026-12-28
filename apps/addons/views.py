@@ -28,7 +28,7 @@ class AddonViewSet(ModelViewSet):
 
     def get_queryset(self):
         queryset = AddOns.objects.filter(
-            user=self.request.user,
+            
             is_deleted=False
         )
 
